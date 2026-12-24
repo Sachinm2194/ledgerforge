@@ -1,0 +1,15 @@
+{
+  "type": "postgres",
+  "host": "localhost",
+  "port": 5432,
+  "username": "postgres",
+  "password": "root",
+  "database": "ledgerforge",
+  "synchronize": true,
+  "autoLoadEntities": true,
+  "logging": false,
+  "schema": "ledgerforge",
+  "entities": [
+    "dist/**/*.entity.js"
+  ]
+}
