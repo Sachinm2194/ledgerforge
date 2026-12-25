@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PaymentEntity, PaymentStatus } from '../entities/payment.entity';
-import { Repository } from 'typeorm';
+import { LessThan, Repository } from 'typeorm';
 
 @Injectable()
 export class PaymentsRepository {
@@ -34,5 +34,17 @@ export class PaymentsRepository {
       .returning('id')
       .execute();
     return result.raw[0]?.id;
+  }
+
+  findStuck() {
+    const oneMinuteAgo = new Date(Date.now() - 60_000);
+    return this.repo.find({
+      where: [
+        { status: 'UNKNOWN' },
+        { status: 'PROCESSING', createdAt: LessThan(oneMinuteAgo) },
+      ],
+      order: { createdAt: 'ASC' },
+      take: 20,
+    });
   }
 }

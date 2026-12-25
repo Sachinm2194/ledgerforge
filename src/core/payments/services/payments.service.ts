@@ -7,10 +7,7 @@ import {
 } from '@nestjs/common';
 import { EntriesService } from '../../entries/services/entries.service';
 import { FakeBankService } from './fake-bank.service';
-import {
-  AccountRepository,
-  PaymentsRepository,
-} from '../../../db/repository';
+import { AccountRepository, PaymentsRepository } from '../../../db/repository';
 
 const normalize = (amount: string) => {
   const [rupees, paise = ''] = amount.split('.');
@@ -81,9 +78,10 @@ export class PaymentsService {
 
   async resolve(id: string) {
     const payment = await this.findOne(id);
-    if (payment.status !== 'UNKNOWN') {
-      return payment;
-    }
+    const stale =
+      payment.status === 'PROCESSING' &&
+      Date.now() - payment.createdAt.getTime() > 60_000;
+    if (payment.status !== 'UNKNOWN' && !stale) return payment;
 
     const result = await this.bankRepo.resolve(payment.amount);
     if (result === 'SUCCESS') {
