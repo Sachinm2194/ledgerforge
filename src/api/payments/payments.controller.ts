@@ -31,4 +31,9 @@ export class PaymentsController {
   resolve(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.resolve(id);
   }
+
+  @Post(':id/refund')
+  refund(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.refund(id);
+  }
 }

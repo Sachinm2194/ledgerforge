@@ -71,7 +71,12 @@ export class PaymentsService {
       return this.findOne(id);
     }
 
-    await this.transferFunds(id, fromAccountId, toAccountId, amount);
+    await this.transferFunds(
+      fromAccountId,
+      toAccountId,
+      amount,
+      `payment-${id}`,
+    );
     await this.paymentsRepo.setStatus(id, 'SUCCESS');
     return this.findOne(id);
   }
@@ -86,14 +91,31 @@ export class PaymentsService {
     const result = await this.bankRepo.resolve(payment.amount);
     if (result === 'SUCCESS') {
       await this.transferFunds(
-        payment.id,
         payment.fromAccountId,
         payment.toAccountId,
         payment.amount,
+        `payment-${payment.id}`,
       );
     }
 
     await this.paymentsRepo.setStatus(payment.id, result);
+    return this.findOne(payment.id);
+  }
+
+  async refund(id: string) {
+    const payment = await this.findOne(id);
+    if (payment.status === 'REFUNDED') return payment;
+    if (payment.status !== 'SUCCESS') {
+      throw new ConflictException('Only successful payments can be refunded');
+    }
+
+    await this.transferFunds(
+      payment.toAccountId,
+      payment.fromAccountId,
+      payment.amount,
+      `refund-${payment.id}`,
+    );
+    await this.paymentsRepo.setStatus(payment.id, 'REFUNDED');
     return this.findOne(payment.id);
   }
 
@@ -104,10 +126,10 @@ export class PaymentsService {
   }
 
   private transferFunds(
-    paymentId: string,
     fromAccountId: string,
     toAccountId: string,
     amount: string,
+    idempotencyKey: string,
   ) {
     return this.entriesRepo.transfer(
       {
@@ -115,7 +137,7 @@ export class PaymentsService {
         to: toAccountId,
         amount,
       },
-      `payment-${paymentId}`,
+      idempotencyKey,
     );
   }
 }

@@ -5,7 +5,12 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-export type PaymentStatus = 'PROCESSING' | 'SUCCESS' | 'FAILED' | 'UNKNOWN';
+export type PaymentStatus =
+  | 'PROCESSING'
+  | 'SUCCESS'
+  | 'FAILED'
+  | 'UNKNOWN'
+  | 'REFUNDED';
 
 @Entity({ name: 'payments', schema: 'ledgerforge' })
 export class PaymentEntity {
