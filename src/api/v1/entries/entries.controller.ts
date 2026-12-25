@@ -21,6 +21,11 @@ export class EntriesController {
     if (!idempotencyKey || idempotencyKey.length > 100) {
       throw new BadRequestException('Idempotency-Key header is required');
     }
-    return this.service.transfer(body, idempotencyKey);
+    return this.service.transfer(
+      body.from,
+      body.to,
+      body.amount,
+      idempotencyKey,
+    );
   }
 }

@@ -11,8 +11,12 @@ import {
 } from './repository';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
+import { OutboxEntity } from './entities/outbox.entity';
+import { OutboxRepository } from './repository/outbox.repository';
 
-const requireFromProject = createRequire(resolve(process.cwd(), 'package.json'));
+const requireFromProject = createRequire(
+  resolve(process.cwd(), 'package.json'),
+);
 
 @Module({
   imports: [
@@ -27,9 +31,20 @@ const requireFromProject = createRequire(resolve(process.cwd(), 'package.json'))
       TransactionsEntity,
       EntriesEntity,
       PaymentEntity,
+      OutboxEntity,
     ]),
   ],
-  providers: [AccountRepository, EntriesRepository, PaymentsRepository],
-  exports: [AccountRepository, EntriesRepository, PaymentsRepository],
+  providers: [
+    AccountRepository,
+    EntriesRepository,
+    PaymentsRepository,
+    OutboxRepository,
+  ],
+  exports: [
+    AccountRepository,
+    EntriesRepository,
+    PaymentsRepository,
+    OutboxRepository,
+  ],
 })
 export class DbModule {}

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PaymentEntity, PaymentStatus } from '../entities/payment.entity';
-import { LessThan, Repository } from 'typeorm';
+import { EntityManager, LessThan, Repository } from 'typeorm';
 
 @Injectable()
 export class PaymentsRepository {
@@ -46,5 +46,20 @@ export class PaymentsRepository {
       order: { createdAt: 'ASC' },
       take: 20,
     });
+  }
+
+  // changes the status only if it is still the old one
+  async changeStatus(
+    manager: EntityManager,
+    id: string,
+    from: PaymentStatus,
+    to: PaymentStatus,
+  ) {
+    const result = await manager.update(
+      PaymentEntity,
+      { id, status: from },
+      { status: to },
+    );
+    return result.affected === 1;
   }
 }

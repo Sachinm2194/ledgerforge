@@ -7,11 +7,33 @@ import {
 } from '@nestjs/common';
 import { EntriesService } from '../../entries/services/entries.service';
 import { FakeBankService } from './fake-bank.service';
-import { AccountRepository, PaymentsRepository } from '../../../db/repository';
+import {
+  AccountRepository,
+  OutboxRepository,
+  PaymentsRepository,
+} from '../../../db/repository';
+import { DataSource, EntityManager } from 'typeorm';
+import { PaymentEntity } from 'src/db/entities/payment.entity';
 
 const normalize = (amount: string) => {
+  if (
+    typeof amount !== 'string' ||
+    !/^\d+(?:\.\d{1,2})?$/.test(amount) ||
+    !/[1-9]/.test(amount)
+  ) {
+    throw new BadRequestException(
+      'Amount must be positive and have at most two decimal places',
+    );
+  }
+
   const [rupees, paise = ''] = amount.split('.');
-  return `${Number(rupees)}.${paise.padEnd(2, '0')}`;
+  const normalizedRupees = rupees.replace(/^0+(?=\d)/, '');
+  if (normalizedRupees.length > 10) {
+    throw new BadRequestException(
+      'Amount must be positive and have at most two decimal places',
+    );
+  }
+  return `${normalizedRupees}.${paise.padEnd(2, '0')}`;
 };
 
 @Injectable()
@@ -19,8 +41,10 @@ export class PaymentsService {
   constructor(
     private readonly paymentsRepo: PaymentsRepository,
     private readonly accountsRepo: AccountRepository,
-    private readonly bankRepo: FakeBankService,
-    private readonly entriesRepo: EntriesService,
+    private readonly bankService: FakeBankService,
+    private readonly entriesService: EntriesService,
+    private readonly dataSource: DataSource,
+    private readonly outboxRepo: OutboxRepository,
   ) {}
 
   async create(from: string, to: string, rawAmount: string, key: string) {
@@ -65,19 +89,8 @@ export class PaymentsService {
 
       return old;
     }
-    const result = await this.bankRepo.charge(amount); // outside any DB transaction
-    if (result !== 'SUCCESS') {
-      await this.paymentsRepo.setStatus(id, result);
-      return this.findOne(id);
-    }
-
-    await this.transferFunds(
-      fromAccountId,
-      toAccountId,
-      amount,
-      `payment-${id}`,
-    );
-    await this.paymentsRepo.setStatus(id, 'SUCCESS');
+    const result = await this.bankService.charge(amount); // outside any DB transaction
+    await this.finish(await this.findOne(id), result);
     return this.findOne(id);
   }
 
@@ -88,18 +101,9 @@ export class PaymentsService {
       Date.now() - payment.createdAt.getTime() > 60_000;
     if (payment.status !== 'UNKNOWN' && !stale) return payment;
 
-    const result = await this.bankRepo.resolve(payment.amount);
-    if (result === 'SUCCESS') {
-      await this.transferFunds(
-        payment.fromAccountId,
-        payment.toAccountId,
-        payment.amount,
-        `payment-${payment.id}`,
-      );
-    }
-
-    await this.paymentsRepo.setStatus(payment.id, result);
-    return this.findOne(payment.id);
+    const result = await this.bankService.resolve(payment.amount);
+    await this.finish(payment, result);
+    return this.findOne(id);
   }
 
   async refund(id: string) {
@@ -109,14 +113,30 @@ export class PaymentsService {
       throw new ConflictException('Only successful payments can be refunded');
     }
 
-    await this.transferFunds(
-      payment.toAccountId,
-      payment.fromAccountId,
-      payment.amount,
-      `refund-${payment.id}`,
-    );
-    await this.paymentsRepo.setStatus(payment.id, 'REFUNDED');
-    return this.findOne(payment.id);
+    await this.dataSource.transaction(async (manager) => {
+      const changed = await this.paymentsRepo.changeStatus(
+        manager,
+        payment.id,
+        'SUCCESS',
+        'REFUNDED',
+      );
+      if (!changed) return;
+
+      await this.transferFunds(
+        payment.toAccountId,
+        payment.fromAccountId,
+        payment.amount,
+        `refund-${payment.id}`,
+        manager,
+      );
+      await this.outboxRepo.add(
+        manager,
+        'payment.refunded',
+        payment.id,
+        payment.amount,
+      );
+    });
+    return this.findOne(id);
   }
 
   async findOne(id: string) {
@@ -130,14 +150,47 @@ export class PaymentsService {
     toAccountId: string,
     amount: string,
     idempotencyKey: string,
+    manager?: EntityManager,
   ) {
-    return this.entriesRepo.transfer(
-      {
-        from: fromAccountId,
-        to: toAccountId,
-        amount,
-      },
+    return this.entriesService.transfer(
+      fromAccountId,
+      toAccountId,
+      amount,
       idempotencyKey,
+      manager,
     );
+  }
+
+  private async finish(
+    payment: PaymentEntity,
+    result: 'SUCCESS' | 'FAILED' | 'UNKNOWN',
+  ) {
+    if (payment.status !== 'PROCESSING' && payment.status !== 'UNKNOWN') return;
+
+    await this.dataSource.transaction(async (manager) => {
+      const changed = await this.paymentsRepo.changeStatus(
+        manager,
+        payment.id,
+        payment.status,
+        result,
+      );
+      if (!changed || result === 'UNKNOWN') return; // someone else did it, or no final answer
+
+      if (result === 'SUCCESS') {
+        await this.entriesService.transfer(
+          payment.fromAccountId,
+          payment.toAccountId,
+          payment.amount,
+          `payment-${payment.id}`,
+          manager,
+        );
+      }
+      await this.outboxRepo.add(
+        manager,
+        `payment.${result.toLowerCase()}`,
+        payment.id,
+        payment.amount,
+      );
+    });
   }
 }

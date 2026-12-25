@@ -3,7 +3,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { DbModule } from './db/bd.module';
 import { CoreModule } from './core/core.module';
-import { ScheduleModule } from 'node_modules/@nestjs/schedule/dist/schedule.module';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
