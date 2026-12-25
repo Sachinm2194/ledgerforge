@@ -6,7 +6,7 @@ import {
 import { AccountEntity } from '../../../db/entities/account.entity';
 import { EntriesEntity } from '../../../db/entities/entries.entity';
 import { TransactionsEntity } from '../../../db/entities/transactions.entity';
-import { EntriesRepository } from '../../../db/repository/entries.repository';
+import { EntriesRepository } from '../../../db/repository';
 import { TransferDto } from '../../../defination/request/transfer.dto';
 import { DataSource, In } from 'typeorm';
 

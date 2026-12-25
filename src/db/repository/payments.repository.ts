@@ -1,0 +1,38 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { PaymentEntity, PaymentStatus } from '../entities/payment.entity';
+import { Repository } from 'typeorm';
+
+@Injectable()
+export class PaymentsRepository {
+  constructor(
+    @InjectRepository(PaymentEntity)
+    private readonly repo: Repository<PaymentEntity>,
+  ) {}
+
+  findAll() {
+    return this.repo.find();
+  }
+  findById(id: string) {
+    return this.repo.findOneBy({ id });
+  }
+  findByKey(idempotencyKey: string) {
+    return this.repo.findOneBy({ idempotencyKey });
+  }
+  setStatus(id: string, status: PaymentStatus) {
+    return this.repo.update(id, { status });
+  }
+
+  async insertIfNew(
+    payment: Partial<PaymentEntity>,
+  ): Promise<string | undefined> {
+    const result = await this.repo
+      .createQueryBuilder()
+      .insert()
+      .values(payment)
+      .orIgnore()
+      .returning('id')
+      .execute();
+    return result.raw[0]?.id;
+  }
+}

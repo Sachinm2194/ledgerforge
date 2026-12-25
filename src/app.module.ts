@@ -8,6 +8,7 @@ import { CoreModule } from './core/core.module';
   imports: [
     DbModule,CoreModule,
   ],
+  
   controllers: [AppController],
   providers: [AppService],
 })

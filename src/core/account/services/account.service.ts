@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { AccountRepository } from 'src/db/repository/account.repository';
+import { AccountRepository } from '../../../db/repository';
 import { CreateAccountDto } from 'src/defination/request/craeate-account.dto';
 
 @Injectable()
