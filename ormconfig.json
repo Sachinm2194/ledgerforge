@@ -5,7 +5,7 @@
   "username": "postgres",
   "password": "root",
   "database": "ledgerforge",
-  "synchronize": false,
+  "synchronize": true,
   "autoLoadEntities": true,
   "logging": false,
   "schema": "ledgerforge",

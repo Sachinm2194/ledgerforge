@@ -9,6 +9,7 @@ import { EntriesService } from '../entries/services/entries.service';
 import { KafkaProducerService } from './services/kafka-producer.service';
 import { PaymentConsumerService } from './services/payment-consumer.service';
 import { FakeShopController } from 'src/api/v1/fake-shop/fake-shop.controller';
+import { WebhookSenderService } from './services/webhook-sender.service';
 
 @Module({
   imports: [DbModule],
@@ -18,7 +19,8 @@ import { FakeShopController } from 'src/api/v1/fake-shop/fake-shop.controller';
     PaymentRecoveryService,
     EntriesService,
     KafkaProducerService,
-    PaymentConsumerService
+    PaymentConsumerService,
+    WebhookSenderService,
   ],
   exports: [
     PaymentsService,
@@ -26,9 +28,9 @@ import { FakeShopController } from 'src/api/v1/fake-shop/fake-shop.controller';
     PaymentRecoveryService,
     EntriesService,
     KafkaProducerService,
-    PaymentConsumerService
-    
+    PaymentConsumerService,
+    WebhookSenderService,
   ],
-  controllers: [PaymentsController,FakeShopController],
+  controllers: [PaymentsController, FakeShopController],
 })
 export class PaymentsModule {}
