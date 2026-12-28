@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Kafka } from 'kafkajs';
 import { ProcessedEventEntity } from 'src/db/entities/processed-event.entity';
+import { WebhookDeliveryEntity } from 'src/db/entities/webhook-delivery.entity';
 import { DataSource } from 'typeorm';
 
 @Injectable()
@@ -25,23 +26,25 @@ export class PaymentConsumerService {
       await this.consumer.run({
         eachMessage: async ({ message }) => {
           const event = JSON.parse(message.value!.toString());
+          if (!event.eventId) {
+            this.logger.warn('Skipping message without eventId');
+            return;
+          }
+
           const result = await this.dataSource
             .createQueryBuilder()
             .insert()
-            .into(ProcessedEventEntity)
-            .values({ eventId: event.eventId })
+            .into(WebhookDeliveryEntity)
+            .values({ eventId: event.eventId, payload: event })
             .orIgnore()
             .returning('event_id')
             .execute();
 
-          if (result.raw.length == 0) {
-            this.logger.warn(`Duplicate Event ignored :${event.eventId}`);
+          if (result.raw.length === 0) {
+            this.logger.warn(`Duplicate event ignored: ${event.eventId}`);
+            return;
           }
-          
-          this.logger.log(
-            `Received ${event.eventType} for payment ${event.paymentId}`,
-          );
-
+          this.logger.log(`Delivery saved for ${event.eventType}`);
         },
       });
     } catch (error) {

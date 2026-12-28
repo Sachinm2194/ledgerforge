@@ -14,6 +14,7 @@ import { resolve } from 'node:path';
 import { OutboxEntity } from './entities/outbox.entity';
 import { OutboxRepository } from './repository/outbox.repository';
 import {  ProcessedEventEntity } from './entities/processed-event.entity';
+import { WebhookDeliveryEntity } from './entities/webhook-delivery.entity';
 
 const requireFromProject = createRequire(
   resolve(process.cwd(), 'package.json'),
@@ -33,7 +34,8 @@ const requireFromProject = createRequire(
       EntriesEntity,
       PaymentEntity,
       OutboxEntity,
-      ProcessedEventEntity
+      ProcessedEventEntity,
+      WebhookDeliveryEntity 
     ]),
   ],
   providers: [
