@@ -2,6 +2,7 @@ import { Injectable, Logger, Post } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { WebhookDeliveryEntity } from 'src/db/entities/webhook-delivery.entity';
 import { DataSource, LessThanOrEqual } from 'typeorm';
+import { createHmac } from 'crypto';
 
 const SHOP_URL = 'http://localhost:3000/v1/fake-shop/webhook';
 const MAX_ATTEMPTS = 5;
@@ -38,10 +39,20 @@ export class WebhookSenderService {
     const repo = this.dataSource.getRepository(WebhookDeliveryEntity);
     const attempts = delivery.attempts + 1;
     try {
+      const body = JSON.stringify(delivery.payload);
+      const timestamp = Date.now().toString();
+      const signature = createHmac('sha256', process.env.WEBHOOK_SECRET!)
+        .update(`${timestamp}.${body}`)
+        .digest('hex');
+
       const response = await fetch(SHOP_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(delivery.payload),
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Timestamp': timestamp,
+          'X-Signature': signature,
+        },
+        body: body,
         signal: AbortSignal.timeout(5000),
       });
       if (!response.ok) throw new Error(`Shop replied ${response.status}`);

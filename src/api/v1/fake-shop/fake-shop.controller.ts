@@ -2,10 +2,16 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   Logger,
   Post,
+  Req,
   ServiceUnavailableException,
+  UnauthorizedException,
 } from '@nestjs/common';
+import type { RawBodyRequest } from '@nestjs/common';
+import type { Request } from 'express';
+import { createHmac, timingSafeEqual, } from 'crypto';
 
 @Controller('v1/fake-shop')
 export class FakeShopController {
@@ -14,12 +20,32 @@ export class FakeShopController {
   private received: Record<string, unknown>[] = [];
 
   @Post('webhook')
-  recieve(@Body() body: Record<string, unknown>) {
-    if (!this.online) {
-      throw new ServiceUnavailableException('Shop is offline');
+  @Post('webhook')
+  receive(
+    @Req() req: RawBodyRequest<Request>,
+    @Body() body: Record<string, unknown>,
+    @Headers('x-timestamp') timestamp = '',
+    @Headers('x-signature') signature = '',
+  ) {
+    if (!this.online) throw new ServiceUnavailableException('Shop is offline');
+
+    const expected = Buffer.from(
+      createHmac('sha256', process.env.WEBHOOK_SECRET!)
+        .update(`${timestamp}.${req.rawBody}`)
+        .digest('hex'),
+    );
+    const given = Buffer.from(signature);
+    const fresh = Math.abs(Date.now() - Number(timestamp)) < 5 * 60_000;
+
+    if (
+      !fresh ||
+      given.length !== expected.length ||
+      !timingSafeEqual(given, expected)
+    ) {
+      throw new UnauthorizedException('Invalid signature');
     }
     this.received.push(body);
-    this.logger.log(`Shop recieved ${body.type}`);
+    this.logger.log(`Shop received ${body.eventType}`);
     return { ok: true };
   }
   @Post('offline')
