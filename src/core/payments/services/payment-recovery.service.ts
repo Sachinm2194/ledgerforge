@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { PaymentsService } from './payments.service';
-import { PaymentsRepository } from 'src/db/repository/payments.repository';
+import { PaymentsRepository } from 'src/db/repository';
 
 @Injectable()
 export class PaymentRecoveryService {

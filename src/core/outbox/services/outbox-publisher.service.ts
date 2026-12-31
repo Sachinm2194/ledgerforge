@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Interval } from 'node_modules/@nestjs/schedule/dist/decorators/interval.decorator';
 import { KafkaProducerService } from 'src/core/payments/services/kafka-producer.service';
-import { OutboxRepository } from 'src/db/repository/outbox.repository';
+import { OutboxRepository } from 'src/db/repository';
 
 @Injectable()
 export class OutboxPublisherService {

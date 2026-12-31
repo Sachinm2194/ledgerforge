@@ -6,15 +6,17 @@ import { EntriesEntity } from './entities/entries.entity';
 import { PaymentEntity } from './entities/payment.entity';
 import {
   AccountRepository,
+  ApiKeyRepository,
   EntriesRepository,
+  OutboxRepository,
   PaymentsRepository,
 } from './repository';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { OutboxEntity } from './entities/outbox.entity';
-import { OutboxRepository } from './repository/outbox.repository';
 import {  ProcessedEventEntity } from './entities/processed-event.entity';
 import { WebhookDeliveryEntity } from './entities/webhook-delivery.entity';
+import { ApiKeyEntity } from './entities/api-key.entity';
 
 const requireFromProject = createRequire(
   resolve(process.cwd(), 'package.json'),
@@ -35,17 +37,20 @@ const requireFromProject = createRequire(
       PaymentEntity,
       OutboxEntity,
       ProcessedEventEntity,
-      WebhookDeliveryEntity 
+      WebhookDeliveryEntity ,
+      ApiKeyEntity
     ]),
   ],
   providers: [
     AccountRepository,
+    ApiKeyRepository,
     EntriesRepository,
     PaymentsRepository,
     OutboxRepository,
   ],
   exports: [
     AccountRepository,
+    ApiKeyRepository,
     EntriesRepository,
     PaymentsRepository,
     OutboxRepository,
