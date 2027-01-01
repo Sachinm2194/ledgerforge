@@ -3,8 +3,9 @@ import { Interval } from '@nestjs/schedule';
 import { WebhookDeliveryEntity } from 'src/db/entities/webhook-delivery.entity';
 import { DataSource, LessThanOrEqual } from 'typeorm';
 import { createHmac } from 'crypto';
+import { PaymentEntity } from '../../../db/entities/payment.entity';
+import { ShopEntity } from '../../../db/entities/shop.entity';
 
-const SHOP_URL = 'http://localhost:3000/v1/fake-shop/webhook';
 const MAX_ATTEMPTS = 5;
 
 @Injectable()
@@ -13,6 +14,20 @@ export class WebhookSenderService {
   private running = false;
 
   constructor(private readonly dataSource: DataSource) {}
+
+  // payment → receiving account → shop
+  private async findShop(paymentId: string) {
+    const payment = await this.dataSource
+      .getRepository(PaymentEntity)
+      .findOneByOrFail({ id: paymentId });
+    const shop = await this.dataSource.getRepository(ShopEntity).findOne({
+      where: { accountId: payment.toAccountId },
+      select: { id: true, webhookUrl: true, webhookSecret: true },
+    });
+    if (!shop) throw new Error('No shop registered for this account');
+    return shop;
+  }
+
   @Interval(5000)
   async sendPending() {
     if (this.running) return;
@@ -39,13 +54,15 @@ export class WebhookSenderService {
     const repo = this.dataSource.getRepository(WebhookDeliveryEntity);
     const attempts = delivery.attempts + 1;
     try {
+      const shop = await this.findShop(delivery.payload.paymentId as string);
+
       const body = JSON.stringify(delivery.payload);
       const timestamp = Date.now().toString();
       const signature = createHmac('sha256', process.env.WEBHOOK_SECRET!)
         .update(`${timestamp}.${body}`)
         .digest('hex');
 
-      const response = await fetch(SHOP_URL, {
+      const response = await fetch(shop.webhookUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
