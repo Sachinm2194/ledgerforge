@@ -14,6 +14,7 @@ import {
 } from '../../../db/repository';
 import { DataSource, EntityManager } from 'typeorm';
 import { PaymentEntity } from 'src/db/entities/payment.entity';
+import { ShopEntity } from 'src/db/entities/shop.entity';
 
 const normalize = (amount: string) => {
   if (
@@ -63,6 +64,13 @@ export class PaymentsService {
     ) {
       throw new BadRequestException('Invalid receiver');
     }
+    const hasShop = await this.dataSource
+      .getRepository(ShopEntity)
+      .existsBy({ accountId: toAccountId });
+    if (!hasShop) {
+      throw new BadRequestException('Receiver has no registered shop');
+    }
+
     const id = await this.paymentsRepo.insertIfNew({
       fromAccountId,
       toAccountId,
